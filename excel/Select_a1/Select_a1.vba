@@ -153,10 +153,11 @@ Private Sub SelectA1AllSheets_Core(ByVal wb As Workbook)
         leftMost.Range("A1").Select
     End If
 
-SafeExit:
+    SafeExit:
     Application.EnableEvents = True
     Application.ScreenUpdating = True
-wb.Saved = False
+    ' マクロで開いて保存する運用なら、変更フラグを立てる（必要なら）
+    wb.Saved = False
 End Sub
 
 '========================
