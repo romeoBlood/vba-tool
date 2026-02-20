@@ -1,7 +1,7 @@
 Option Explicit
 
 '========================
-' 設定（ここだけまず見て）
+' 設定
 '========================
 Private Const CFG_SHEET As String = "Control"
 Private Const CFG_BASEFOLDER_CELL As String = "B1"      ' 任意：空ならフルパス前提
@@ -48,7 +48,17 @@ Private Sub ProcessMultipleWorkbooks(ByVal targets As Collection, ByVal errors A
     For i = 1 To targets.Count
         Dim fullPath As String
         fullPath = CStr(targets(i))
+
+        ' 入力検証：フォルダ/拡張子無し/Excel以外を弾く
+        Dim reason As String
+        If Not ValidateTargetPath(fullPath, reason) Then
+            errors.Add "入力不正: " & fullPath & "（" & reason & "）"
+            GoTo NextItem
+        End If
+
         ProcessOneWorkbook fullPath, errors, keepOpen, saveIfOpenedByMacro
+
+NextItem:
     Next i
 End Sub
 
@@ -230,6 +240,67 @@ Private Function ResolveToFullPath(ByVal inputPath As String, ByVal baseFolder A
 
     ResolveToFullPath = baseFolder & p
 End Function
+
+'========================
+' inputPath が「フォルダ」や「拡張子なし」を弾く
+' 返り値: True=OK / False=NG（理由は reason に入る）
+'========================
+Private Function ValidateTargetPath(ByVal fullPath As String, ByRef reason As String) As Boolean
+    reason = ""
+
+    Dim p As String
+    p = Trim$(fullPath)
+
+    If p = "" Then
+        reason = "空です"
+        ValidateTargetPath = False
+        Exit Function
+    End If
+
+    ' 末尾が \ や / はフォルダ扱い
+    Dim lastChar As String
+    lastChar = Right$(p, 1)
+    If lastChar = "\" Or lastChar = "/" Then
+        reason = "フォルダパスです（末尾が \ または /）"
+        ValidateTargetPath = False
+        Exit Function
+    End If
+
+    ' 拡張子が無い（= ファイル名っぽくない）ものを弾く
+    Dim dotPos As Long
+    dotPos = InStrRev(p, ".")
+    If dotPos = 0 Or dotPos = Len(p) Then
+        reason = "拡張子がありません（例: .xlsx）"
+        ValidateTargetPath = False
+        Exit Function
+    End If
+
+    ' Excelファイル拡張子以外を弾く（必要なら追加）
+    Dim ext As String
+    ext = LCase$(Mid$(p, dotPos + 1))
+    Select Case ext
+        Case "xlsx", "xlsm", "xls", "xlsb"
+            ' OK
+        Case Else
+            reason = "Excelファイルではない拡張子です: ." & ext
+            ValidateTargetPath = False
+            Exit Function
+    End Select
+
+    ' フォルダの実在チェック（親フォルダ）
+    Dim folderPath As String
+    folderPath = Left$(p, InStrRev(p, "\"))
+    If folderPath <> "" Then
+        If Dir(folderPath, vbDirectory) = "" Then
+            reason = "親フォルダが存在しません: " & folderPath
+            ValidateTargetPath = False
+            Exit Function
+        End If
+    End If
+
+    ValidateTargetPath = True
+End Function
+
 
 '========================
 ' 結果表示
